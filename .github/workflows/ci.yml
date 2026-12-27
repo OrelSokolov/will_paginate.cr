@@ -84,5 +84,13 @@ jobs:
           Add-Content $env:GITHUB_PATH $dir
       - run: shards install
         shell: bash
+      # upstream active_record_cr: fair_busy спит через usleep, которого
+      # нет в msvcrt — линкер падает (LNK2019 usleep). Замена на
+      # LibC.Sleep до фикса в active_record.cr (гранулярность ~15ms
+      # вместо 500µs — для спек неважно)
+      - name: Patch fair_busy (usleep отсутствует в msvcrt)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: sed -i 's/LibSQLite3Busy.usleep(500_u32)/LibC.Sleep(1_u32)/' lib/active_record_cr/src/fair_busy.cr
       - run: crystal spec spec/oracle_spec.cr spec/action_view_spec.cr spec/active_record_spec.cr spec/will_paginate_spec.cr --error-trace
         shell: bash
