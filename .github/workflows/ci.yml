@@ -1,0 +1,46 @@
+# Full spec suite per OS (ubuntu / macos / windows). Requires a
+# PostgreSQL; the spec connects via WP_TEST_URL (unix-socket default is
+# overridden on every runner) and creates its own tables at startup
+# (CREATE TABLE IF NOT EXISTS + TRUNCATE).
+#
+# oracle_spec replays the standalone gem 1:1 (missing models-translation
+# must raise) and has to run BEFORE the integration specs that register
+# models-translations into the en locale — spec files are passed in an
+# explicit order, Dir.glob is not guaranteed to be sorted.
+
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  spec:
+    name: crystal spec (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      WP_TEST_URL: postgres://postgres:postgres@localhost:5432/crails_wp_test
+    steps:
+      # LF checkout: oracle/expected.yml и скомпилированные erb-шаблоны
+      # сравниваются с ораклом байт-в-байт
+      - run: git config --global core.autocrlf false
+        shell: bash
+      - uses: actions/checkout@v4
+      - uses: crystal-lang/install-crystal@v1.10.0
+        with:
+          crystal: latest
+      - uses: ikalnytskyi/action-setup-postgres@v4
+        id: postgres
+      - name: Set up test database
+        shell: bash
+        run: psql "${{ steps.postgres.outputs.connection-uri }}" -c "CREATE DATABASE crails_wp_test"
+      - run: shards install
+        shell: bash
+      - run: crystal spec spec/oracle_spec.cr spec/action_view_spec.cr spec/active_record_spec.cr spec/will_paginate_spec.cr --error-trace
+        shell: bash

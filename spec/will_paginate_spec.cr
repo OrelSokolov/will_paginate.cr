@@ -104,6 +104,11 @@ describe "WillPaginate unit" do
 
   describe "кастомная коллекция" do
     it "включает CollectionMethods" do
+      # en.yml (1:1 с гемом) не содержит models-переводов; page_entries_info
+      # ожидает их, как в геме с загруженным ::I18n — аналог
+      # I18n.backend.store_translations из cases.rb (см. oracle_spec).
+      WillPaginate::I18n.store_translations("en",
+        {"models" => {"entry" => {"zero" => "entries", "one" => "entry", "other" => "entries"}}} of String => Hash(String, Hash(String, String)))
       custom = WillPaginate::Collection(String).create(2, 5, 21) { |p| p.replace(["a", "b", "c", "d", "e"]) }
       view.will_paginate(custom, SimpleRenderer).not_nil!.should contain(%(href="/items?page=1"))
       view.page_entries_info(custom, model: "entry").should eq(

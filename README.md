@@ -1,5 +1,7 @@
 # will_paginate.cr
 
+[![CI](https://github.com/OrelSokolov/will_paginate.cr/actions/workflows/ci.yml/badge.svg)](https://github.com/OrelSokolov/will_paginate.cr/actions/workflows/ci.yml)
+
 A Crystal port of [mislav/will_paginate](https://github.com/mislav/will_paginate)
 **4.0.1** — the framework-independent pagination core (PageNumber,
 Collection, view helpers, link renderer, i18n) plus optional
@@ -116,7 +118,11 @@ require "will_paginate/active_record"
 ```sh
 # test DB for the active_record integration
 psql -h /var/run/postgresql -U root -d postgres -c 'create database crails_wp_test owner root'
-crystal spec   # 102 examples
+# oracle_spec — первым: он реплей standalone-гема 1:1 (отсутствующий
+# перевод models.* должен поднимать LocalJumpError) и не должен видеть
+# models-переводы из интеграционных спек; Dir.glob не сортируется.
+crystal spec spec/oracle_spec.cr spec/action_view_spec.cr \
+             spec/active_record_spec.cr spec/will_paginate_spec.cr   # 102 examples
 ```
 
 - `spec/oracle_spec.cr` — 62 cases recorded from the real gem (plain

@@ -51,8 +51,8 @@ module WillPaginate
     #   <% end %>
     def paginated_section(collection : CollectionMethods, **options, &) : ::ActionView::SafeString
       pagination = will_paginate(collection, **options)
-      content = capture { yield }
-      pagination ? ::ActionView::SafeString.new(pagination.raw + content + pagination.raw) : ::ActionView::SafeString.new(content)
+      content = capture { yield } # String | SafeString (capture-контракт erb_cr)
+      pagination ? ::ActionView::SafeString.new(pagination.raw + content.to_s + pagination.raw) : ::ActionView::SafeString.new(content.to_s)
     end
 
     # Порт ActionView::LinkRenderer гема: URL = текущий путь + GET-параметры
