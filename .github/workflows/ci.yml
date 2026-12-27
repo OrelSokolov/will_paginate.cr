@@ -8,6 +8,10 @@
 # models-translations into the en locale — spec files are passed in an
 # explicit order, Dir.glob is not guaranteed to be sorted.
 #
+# PostgreSQL is installed explicitly on every OS: runner images no
+# longer guarantee a preinstalled server (action-setup-postgres relies
+# on it and fails with exit 127 when pg_config/initdb are missing).
+#
 # Windows: active_record_cr pulls the sqlite3 shard, and Crystal's msvc
 # bundle ships ssl/crypto/z but not sqlite3 — the sqlite3.lib import
 # library is generated from the official sqlite.org .def file and the
@@ -40,6 +44,24 @@ jobs:
       - uses: crystal-lang/install-crystal@v1.10.0
         with:
           crystal: latest
+      - name: Install PostgreSQL (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y postgresql libpq-dev
+      - name: Install PostgreSQL (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install postgresql@17
+          echo "$(brew --prefix postgresql@17)/bin" >> "$GITHUB_PATH"
+      - name: Install PostgreSQL (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://get.enterprisedb.com/postgresql/postgresql-17.6-1-windows-x64-binaries.zip" -OutFile pg.zip
+          Expand-Archive pg.zip -DestinationPath pg
+          $root = (Resolve-Path pg\pgsql).Path
+          Add-Content $env:GITHUB_ENV "PGROOT=$root"
+          Add-Content $env:GITHUB_ENV "PGBIN=$root\bin"
+          Add-Content $env:GITHUB_PATH "$root\bin"
       - uses: ikalnytskyi/action-setup-postgres@v4
         id: postgres
       - name: Set up test database
