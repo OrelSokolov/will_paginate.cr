@@ -7,6 +7,11 @@
 # must raise) and has to run BEFORE the integration specs that register
 # models-translations into the en locale — spec files are passed in an
 # explicit order, Dir.glob is not guaranteed to be sorted.
+#
+# Windows: active_record_cr pulls the sqlite3 shard, and Crystal's msvc
+# bundle ships ssl/crypto/z but not sqlite3 — the sqlite3.lib import
+# library is generated from the official sqlite.org .def file and the
+# DLL is put on PATH for the spec run.
 
 name: CI
 
@@ -40,6 +45,21 @@ jobs:
       - name: Set up test database
         shell: bash
         run: psql "${{ steps.postgres.outputs.connection-uri }}" -c "CREATE DATABASE crails_wp_test"
+      - name: Link SQLite3 for the msvc toolchain
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://www.sqlite.org/2026/sqlite-dll-win-x64-3520000.zip" -OutFile sqlite3-dll.zip
+          Expand-Archive sqlite3-dll.zip -DestinationPath sqlite3
+          $libExe = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -find "**\bin\Hostx64\x64\lib.exe" | Select-Object -First 1
+          if (-not $libExe) {
+            $libExe = (Get-ChildItem "C:\Program Files\Microsoft Visual Studio" -Recurse -Filter lib.exe |
+                       Where-Object { $_.FullName -match "Hostx64\\x64" } | Select-Object -First 1).FullName
+          }
+          & $libExe /def:sqlite3\sqlite3.def /machine:X64 /out:sqlite3\sqlite3.lib
+          $dir = (Resolve-Path sqlite3).Path
+          Add-Content $env:GITHUB_ENV "LIB=$dir;$env:LIB"
+          Add-Content $env:GITHUB_PATH $dir
       - run: shards install
         shell: bash
       - run: crystal spec spec/oracle_spec.cr spec/action_view_spec.cr spec/active_record_spec.cr spec/will_paginate_spec.cr --error-trace
